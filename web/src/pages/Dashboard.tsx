@@ -1,4 +1,6 @@
-import { useState } from "react"
+import React, { useState, useEffect } from "react"
+import { AxiosError } from "axios"
+import { api } from "../services/api"
 import { Input } from "../components/Input"
 import { Button } from "../components/Button"
 import searchSvg from "../assets/search.svg"
@@ -8,23 +10,41 @@ import { CATEGORIES } from "../utils/categories"
 import { formatCurrency } from "../utils/formatCurrency"
 import { Pagination } from "../components/Pagination"
 
-const Example = {
-    id: "123",
-    name: "Lucas",
-    category: "Transporte",
-    amount: formatCurrency(45.3),
-    categoryImg: CATEGORIES["transport"].icon,
-}
+const PER_PAGE = 5
 
 export function Dashboard(){
     const [name, setName] = useState("")
     const [page, setPage] = useState(1)
-    const [totalPage, setTotal] = useState(10)
-    const [refunds, setRefunds] = useState<RefundItemProps[]>([Example])
+    const [totalPage, setTotal] = useState(0)
+    const [refunds, setRefunds] = useState<RefundItemProps[]>([])
 
-    function fetchRefunds(e: React.FormEvent){
+    async function fetchRefunds(){
+        try {
+            const response = await api.get<RefundsPaginationAPIResponse>(`/refunds?name=${name.trim()}&page=${page}&perPage=${PER_PAGE}`)
+
+            setRefunds(response.data.refunds.map((refund) => ({
+                id: refund.id,
+                name: refund.user.name,
+                description: refund.name,
+                amount: formatCurrency(refund.amount),
+                categoryImg: CATEGORIES[refund.category].icon
+            })))
+
+            setTotal(response.data.pagination.totalPages)
+        } catch (error) {
+            console.log(error)
+
+            if(error instanceof AxiosError){
+                return {message: error.response?.data.message}
+            }
+
+            return alert("Não foi possível realizar a solicitação")
+        } 
+    }
+
+    function onSubmit(e: React.SubmitEvent){
         e.preventDefault()
-        console.log(name)
+        fetchRefunds()
     }
 
     function handlePagination(action: "next" | "previous"){
@@ -41,6 +61,10 @@ export function Dashboard(){
         })
     }
 
+    useEffect(() => {
+        fetchRefunds()
+    }, [page])
+
 
     return (
         <div className="bg-gray-500 rounded-xl p-10 md:min-w-3xl">
@@ -48,7 +72,7 @@ export function Dashboard(){
                 Solicitações
             </h1>
 
-            <form onSubmit={fetchRefunds} className="flex flex-1 items-center justify-between pb-6 border-b border-b-gray-400 md:flex-row gap-2 mt-6">
+            <form onSubmit={onSubmit} className="flex flex-1 items-center justify-between pb-6 border-b border-b-gray-400 md:flex-row gap-2 mt-6">
                 <Input placeholder="Pesquisar pelo nome" onChange={(e) => setName(e.target.value)}/>
 
                 <Button type="submit" variant="icon">

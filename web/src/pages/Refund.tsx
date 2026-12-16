@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useNavigate, useParams } from "react-router"
 import {z, ZodError} from "zod"
 import { AxiosError } from "axios"
@@ -9,6 +9,7 @@ import { Upload } from "../components/Upload"
 import { Button } from "../components/Button"
 import fileSvg from "../assets/file.svg"
 import { CATEGORIES, CATEGORIES_KEYS } from "../utils/categories"
+import { formatCurrency } from "../utils/formatCurrency"
 
 const refundSchema = z.object({
     name: z.string().min(3,{message: "Informe um nome coerente"}),
@@ -23,11 +24,12 @@ export function Refund() {
     const [category, setCategory] = useState("")
     const [isLoading, setIsLoading] = useState(false)
     const [file, setFile] = useState<File | null>(null)
+    const [fileURL, setFileURL] = useState<string | null>(null)
 
     const navigate = useNavigate()
     const params = useParams<{id: string}>()
 
-     async function onSubmit(e: React.FormEvent){
+    async function onSubmit(e: React.FormEvent){
         e.preventDefault()
 
         if(params.id){
@@ -74,6 +76,32 @@ export function Refund() {
         
     }
 
+    async function fetchRefund(id: string){
+        try {
+            const {data} = await api.get<RefundAPIResponse>(`/refunds/${id}`)
+
+            setName(data.name)
+            setCategory(data.category)
+            setAmount(formatCurrency(data.amount))
+            setFileURL(data.filename)
+
+        } catch (error) {
+            console.log(error)
+
+            if(error instanceof AxiosError){
+                return {message: error.response?.data.message}
+            }
+
+            return alert("Não foi possível realizar a solicitação")
+        }
+    }
+
+    useEffect(() => {
+        if(params.id){
+            fetchRefund(params.id)
+        }
+    }, [params.id])
+
     return (
         <form className="bg-gray-500 w-full rounded-xl flex flex-col p-10 gap-6 lg:min-w-lg" onSubmit={onSubmit}>
             <header>
@@ -99,8 +127,8 @@ export function Refund() {
             </div>
 
             {
-                params.id ? (
-                    <a href="https://www.youtube.com/" target="_blank" className="text-sm text-green-100 font-semibold flex items-center justify-center gap-2 my-6 hover:opacity-70 transition ease-linear">
+                (params.id && fileURL) ? (
+                    <a href={`http://localhost:3333/uploads/${fileURL}`} target="_blank" className="text-sm text-green-100 font-semibold flex items-center justify-center gap-2 my-6 hover:opacity-70 transition ease-linear">
                         <img src={fileSvg} alt="Ícone do comprovante" />
                         Abrir comprovante
                     </a>
